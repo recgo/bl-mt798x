@@ -1,0 +1,53 @@
+name: Build 360T7 U-Boot
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - "build.sh"
+      - "uboot-mtk-20230718-09eda825/**"
+      - "atf-20240117-bacca82a8/**"
+      - ".github/workflows/build-360t7-uboot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-aarch64-linux-gnu \
+            build-essential flex bison libssl-dev \
+            device-tree-compiler qemu-user-static python3
+
+      - name: Build MT7981 360T7 firmware
+        env:
+          SOC: mt7981
+          BOARD: 360t7
+          FIXED_MTDPARTS: "1"
+          MULTI_LAYOUT: "0"
+        run: |
+          set -euxo pipefail
+          chmod +x build.sh
+          ./build.sh
+          cp uboot-mtk-20230718-09eda825/u-boot.bin \
+            output/mt7981_360t7-u-boot.bin
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt7981-360t7-bootloader
+          path: output/*
+          if-no-files-found: error
+          retention-days: 14
